@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>2G 这周买什么？</title>
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#00463c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work tool, calm and exact
+   IDEA a grocery store's weekly order board: one row per bag group, one column per pickup day
+   PICTURE the 7-day board, cells stamped 买 / 已买 / 顺带 / 补买, live with the editor below
+   COLOUR deep green ground for the board band, white, lime-white cells, coral for problems
+   TYPE Inter Tight + Inter + Noto Sans SC
+   LAYOUT board full width under the title; editor cards in two columns over 900px; one column on a phone */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1513);--ink:light-dark(#10201c,#e8efe9);--mute:light-dark(#55665f,#9db0a7);--line:light-dark(#d9e2dd,#2a3833);--panel:light-dark(#f4f7f3,#17211d);--green:#00463c;--lime:#e6f5c8;--coral:#ff6f59;--acc:light-dark(#00745f,#7fd6b5)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+html{background:#00463c}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,"Noto Sans SC",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,48px);padding-left:max(5vw,16px,calc(env(safe-area-inset-left) + 16px));padding-right:max(5vw,16px,calc(env(safe-area-inset-right) + 16px))}
+.band:first-of-type{padding-top:calc(clamp(24px,4vw,48px) + env(safe-area-inset-top))}
+.wrap{max-width:1240px;margin:0 auto}
+.top{background:var(--green);color:#fff}
+h1{font:700 clamp(32px,5vw,46px)/1.05 "Inter Tight","Noto Sans SC",sans-serif;letter-spacing:-.02em;margin:0 0 8px}
+h2{font:700 24px/1.2 "Inter Tight","Noto Sans SC",sans-serif;margin:0 0 6px}
+.lead{margin:0;color:#d6ebe3;max-width:70ch}
+.lead b{color:#fff}
+.board{margin-top:22px;overflow-x:auto;border-radius:10px;background:#0a3a32}
+.board table{border-collapse:collapse;width:100%;min-width:720px}
+.board td:not(.g){width:9%}
+.board th,.board td{padding:9px 8px;text-align:center;border-bottom:1px solid #1d5a4f;font-size:14px}
+.board th{color:#bfe0d4;font-weight:500}
+.board th.today{color:#fff}
+.board td.g{text-align:left;color:#fff;font-weight:600;width:clamp(180px,30%,340px)}
+.board td.g small{display:block;color:#9fcbbb;font-weight:400;font-size:13px}
+.st{display:inline-block;min-width:44px;padding:3px 8px;border-radius:6px;font-weight:600;white-space:nowrap}
+.s-due{background:var(--lime);color:var(--green)}
+.s-bought{background:#fff;color:var(--green);outline:2px solid var(--lime)}
+.s-piggy{background:transparent;color:var(--lime);outline:1px dashed var(--lime)}
+.s-fb{background:transparent;color:var(--lime);outline:1px solid var(--lime)}
+.s-x{color:#6f9f90}
+.s-q{background:var(--coral);color:#fff}
+.legend{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:12px;font-size:13px;color:#cfe6dd}
+.legend span{display:inline-flex;gap:6px;align-items:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}
+.card.changed{border-color:var(--acc)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:8px 0}
+label{font-size:14px;color:var(--mute)}
+input,select,button{font:inherit;font-size:16px;color:var(--ink)}
+input[type=text],input[type=number],input[type=date],select{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-height:44px}
+input[type=number]{width:6em}
+input.name{flex:1;font-weight:600}
+button{min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--bg);cursor:pointer}
+button.pri{background:var(--green);color:#fff;border-color:var(--green)}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.days{display:flex;gap:4px;flex-wrap:wrap}
+.days label{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border:1px solid var(--line);border-radius:6px;cursor:pointer;color:var(--ink);background:var(--bg)}
+.days input{position:absolute;opacity:0}
+.days label:has(input:checked){background:var(--green);color:#fff;border-color:var(--green)}
+.chips{display:flex;flex-direction:column;gap:6px}
+.chip{display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px solid var(--line);border-radius:6px;padding:4px 4px 4px 10px;background:var(--bg)}
+.chip code{color:var(--mute);font-size:13px}
+.chip button{min-height:36px;padding:2px 10px;border:0;color:var(--coral)}
+.mute{color:var(--mute);font-size:14px}
+.errs{color:var(--coral);margin:8px 0;padding-left:20px}
+.ok{color:var(--acc);font-weight:600}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px;overflow-x:auto;font-size:13px;max-height:320px}
+ol.steps{padding-left:22px}
+ol.steps li{margin:6px 0}
+a{color:var(--acc)}
+.tbl{overflow-x:auto}
+.tbl table{border-collapse:collapse;width:100%}
+.tbl th,.tbl td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;font-size:14px}
+.tbl td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.board a.bag{color:inherit;text-decoration:none;border-bottom:1px solid rgba(255,255,255,.35)}
+.board a.bag:hover{border-bottom-color:currentColor}
+.board a.bag span{font-size:.8em;opacity:.7}
+.board .bl{display:flex;gap:12px;margin-top:4px;font-size:14px;font-weight:500}
+.alert-only{display:flex;flex-wrap:wrap;gap:6px}
+.alert-only span{border:1px solid var(--line);border-radius:6px;padding:4px 10px;font-size:14px}
+@media(max-width:600px){.tbl table{font-size:13px}.tbl th,.tbl td{padding:6px 4px}}
+</style>
+</head>
+<body>
+<section class="band top"><div class="wrap">
+<h1 id="title" title="点一下强制刷新" style="cursor:pointer">2G 这周买什么？</h1>
+<p id="lead" hidden></p>
+<div class="board"><table id="board"></table></div>
+<div class="legend">
+<span><i class="st s-due">买</i>到期，有货就买</span>
+<span><i class="st s-bought">已买</i>已经买到</span>
+<span><i class="st s-fb">补买</i>主日没买到时的备选日</span>
+</div>
+<p class="legend" style="margin-top:6px">日期按取货日（底特律时间）。“买”是预测：假设到期当天就买到，之后的日子照此推算；如果没买到，后面的“买”会整体往后推。顺带买和没买到顺延到第二天的规则写在左边说明里，表里不单独标。要改规则，直接在项目里告诉 Claude。</p>
+</div></section>
+
+<section class="band"><div class="wrap">
+<p class="mute" id="foot"></p>
+</div></section>
+
+<script>
+{
+const D={"rules": {"groups": [], "version": 1}, "commit": {"sha": "0f2c004", "date": "2026-12-11T23:43:59Z", "message": "Pause all auto-buy until Tue 12/15 (Brian: 到下周二之前都停)"}, "bags": [{"id": "38878240154471329", "store": "WF Ann Arbor", "bag": "Prepared Foods Bag"}, {"id": "181771984278240321", "store": "WF Ann Arbor", "bag": "Refrigerated Grocery Bag"}, {"id": "181784987012275009", "store": "WF Ann Arbor", "bag": "Produce Bag"}, {"id": "181783658525220417", "store": "WF Ann Arbor", "bag": "Seafood Bag"}, {"id": "38878363263246209", "store": "WF Cranbrook", "bag": "Prepared Foods Bag"}, {"id": "181771946969172129", "store": "WF Cranbrook", "bag": "Refrigerated Grocery Bag"}, {"id": "181784942399356801", "store": "WF Cranbrook", "bag": "Produce Bag"}, {"id": "181783618531262721", "store": "WF Cranbrook", "bag": "Seafood Bag"}, {"id": "192217286036028993", "store": "WF Cranbrook", "bag": "Specialty Foods Bag"}, {"id": "181765764196774433", "store": "WF Cranbrook", "bag": "Meat Bag"}, {"id": "181773321030138145", "store": "WF Cranbrook", "bag": "Frozen Grocery Bag"}, {"id": "181770190931529985", "store": "WF Cranbrook", "bag": "Dry Grocery Bag"}, {"id": "181765798665751521", "store": "WF Ann Arbor", "bag": "Meat Bag"}, {"id": "275110721999903041", "store": "Orijin Bakery", "bag": "Specialty Baked Goods"}, {"id": "22027339480447873", "store": "Arbor Farms Market", "bag": "Ready To Eat Surprise Bag"}, {"id": "24825036548607297", "store": "Arbor Farms Market", "bag": "Assorted Meat Surprise Bag"}, {"id": "260913802353830913", "store": "CoreLife - Ann Arbor", "bag": "Surprise Bag"}, {"id": "22607157354476097", "store": "What’s Cooking", "bag": "Meal Prep Surprise Bag"}, {"id": "192217247213550593", "store": "WF Ann Arbor", "bag": "Specialty Foods Bag"}, {"id": "181770232606156513", "store": "WF Ann Arbor", "bag": "Dry Grocery Bag"}, {"id": "25559335712519777", "store": "Toarmina's Pizza", "bag": "Pizza Surprise Bag"}, {"id": "24099049101681089", "store": "Palgong Tea Ann Arbor", "bag": "Surprise Bag"}, {"id": "24043511148005889", "store": "Why Not Pie", "bag": "Large Surprise Bag"}, {"id": "23929758032443489", "store": "Why Not Pie", "bag": "Small Surprise Bag"}, {"id": "36241663637272769", "store": "Pizza House", "bag": "$12 Surprise Bag"}, {"id": "36820623985896001", "store": "Pizza House", "bag": "$21 Surprise Bag"}, {"id": "36820694668267393", "store": "Pizza House", "bag": "$30 Surprise Bag"}, {"id": "67293637381863777", "store": "Beara Bakes", "bag": "Baked Goods Surprise Bag"}], "purchases": [{"date": "2026-12-01", "store": "Orijin Bakery", "bag": "Specialty Baked Goods", "total": "9.53", "item_id": "275110721999903041", "pickup_start": "2026-12-01T22:15:00Z", "pickup_end": "2026-12-01T22:45:00Z"}, {"date": "2026-12-01", "store": "Cranbrook", "bag": "Produce Bag", "total": "6.99", "item_id": "181784942399356801", "pickup_start": "2026-12-02T00:00:00Z", "pickup_end": "2026-12-02T03:00:00Z"}, {"date": "2026-12-01", "store": "Ann Arbor", "bag": "Prepared Foods Bag", "total": "10.59", "item_id": "38878240154471329", "pickup_start": "2026-12-02T01:00:00Z", "pickup_end": "2026-12-02T02:00:00Z"}, {"date": "2026-12-02", "store": "Cranbrook", "bag": "Frozen Grocery Bag", "total": "6.99", "item_id": "181773321030138145", "pickup_start": "2026-12-04T01:00:00Z", "pickup_end": "2026-12-04T02:00:00Z"}, {"date": "2026-12-04", "store": "Ann Arbor", "bag": "Prepared Foods Bag", "total": "10.59", "item_id": "38878240154471329", "pickup_start": "2026-12-05T01:00:00Z", "pickup_end": "2026-12-05T02:00:00Z"}, {"date": "2026-12-04", "store": "Cranbrook", "bag": "Produce Bag", "total": "6.99", "item_id": "181784942399356801", "pickup_start": "2026-12-05T00:00:00Z", "pickup_end": "2026-12-05T02:00:00Z"}, {"date": "2026-12-04", "store": "Cranbrook", "bag": "Refrigerated Grocery Bag", "total": "6.99", "item_id": "181771946969172129", "pickup_start": "2026-12-06T00:00:00Z", "pickup_end": "2026-12-06T02:00:00Z"}, {"date": "2026-12-04", "store": "Cranbrook", "bag": "Prepared Foods Bag", "total": "10.59", "item_id": "38878363263246209", "pickup_start": "2026-12-06T00:00:00Z", "pickup_end": "2026-12-06T02:00:00Z"}, {"date": "2026-12-06", "store": "Orijin Bakery", "bag": "Specialty Baked Goods", "total": "9.53", "item_id": "275110721999903041", "pickup_start": "2026-12-07T22:15:00Z", "pickup_end": "2026-12-07T22:45:00Z"}, {"date": "2026-12-06", "store": "Cranbrook", "bag": "Produce Bag", "total": "6.99", "item_id": "181784942399356801", "pickup_start": "2026-12-07T00:00:00Z", "pickup_end": "2026-12-07T02:00:00Z"}, {"date": "2026-12-06", "store": "Cranbrook", "bag": "Refrigerated Grocery Bag", "total": "6.99", "item_id": "181771946969172129", "pickup_start": "2026-12-08T00:00:00Z", "pickup_end": "2026-12-08T02:00:00Z"}, {"date": "2026-12-07", "store": "Ann Arbor", "bag": "Prepared Foods Bag", "total": "10.59", "item_id": "38878240154471329", "pickup_start": "2026-12-08T01:00:00Z", "pickup_end": "2026-12-08T02:00:00Z"}, {"date": "2026-12-08", "store": "Cranbrook", "bag": "Refrigerated Grocery Bag", "total": "6.99", "item_id": "181771946969172129", "pickup_start": "2026-12-09T00:00:00Z", "pickup_end": "2026-12-09T02:00:00Z"}, {"date": "2026-12-08", "store": "Cranbrook", "bag": "Dry Grocery Bag", "total": "6.99", "item_id": "181770190931529985", "pickup_start": "2026-12-09T00:00:00Z", "pickup_end": "2026-12-09T02:00:00Z"}, {"date": "2026-12-08", "store": "Cranbrook", "bag": "Produce Bag", "total": "6.99", "item_id": "181784942399356801", "pickup_start": "2026-12-09T00:00:00Z", "pickup_end": "2026-12-09T02:00:00Z"}, {"date": "2026-12-08", "store": "Cranbrook", "bag": "Dry Grocery Bag", "total": "6.99", "item_id": "181770190931529985", "pickup_start": "2026-12-10T00:00:00Z", "pickup_end": "2026-12-10T02:00:00Z"}, {"date": "2026-12-09", "store": "Cranbrook", "bag": "Produce Bag", "total": "6.99", "item_id": "181784942399356801", "pickup_start": "2026-12-10T00:00:00Z", "pickup_end": "2026-12-10T02:00:00Z"}, {"date": "2026-12-09", "store": "Ann Arbor", "bag": "Prepared Foods Bag", "total": "10.59", "item_id": "38878240154471329", "pickup_start": "2026-12-10T01:00:00Z", "pickup_end": "2026-12-10T02:00:00Z"}, {"date": "2026-12-09", "store": "Cranbrook", "bag": "Frozen Grocery Bag", "total": "6.99", "item_id": "181773321030138145", "pickup_start": "2026-12-11T01:00:00Z", "pickup_end": "2026-12-11T02:00:00Z"}, {"date": "2026-12-11", "store": "Cranbrook", "bag": "Refrigerated Grocery Bag", "total": "6.99", "item_id": "181771946969172129", "pickup_start": "2026-12-12T00:00:00Z", "pickup_end": "2026-12-12T02:00:00Z"}, {"date": "2026-12-11", "store": "Cranbrook", "bag": "Prepared Foods Bag", "total": "10.59", "item_id": "38878363263246209", "pickup_start": "2026-12-12T00:00:00Z", "pickup_end": "2026-12-12T02:00:00Z"}, {"date": "2026-12-11", "store": "Cranbrook", "bag": "Produce Bag", "total": "6.99", "item_id": "181784942399356801", "pickup_start": "2026-12-12T00:00:00Z", "pickup_end": "2026-12-12T03:00:00Z"}], "built": "2026-12-12T08:01:04+00:00"};
+const WD="一二三四五六日";
+const TZ="America/Detroit";
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const bagById=Object.fromEntries(D.bags.map(b=>[b.id,b]));
+const bagLink=(id,t)=>`<a class="bag" href="https://share.toogoodtogo.com/item/${encodeURIComponent(id)}/" target="_blank" rel="noopener">${esc(t)} <span aria-hidden="true">↗</span></a>`;
+const bagName=id=>bagById[id]?bagById[id].store+" · "+bagById[id].bag:"未知袋子 "+id;
+const localDay=iso=>new Intl.DateTimeFormat("en-CA",{timeZone:TZ}).format(new Date(iso));
+const addDays=(s,n)=>{const d=new Date(s+"T12:00:00Z");d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
+const wday=s=>(new Date(s+"T12:00:00Z").getUTCDay()+6)%7;
+const orig=JSON.stringify(D.rules);
+let rules=JSON.parse(orig);
+if(!Array.isArray(rules.groups))rules.groups=[];
+const origGroups=Array.isArray(JSON.parse(orig).groups)?JSON.parse(orig).groups:[];
+const storesOf=g=>new Set((g.items||[]).map(id=>bagById[id]?.store));
+const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+const sortKeys=v=>Array.isArray(v)?v.map(sortKeys):v&&typeof v==="object"?Object.fromEntries(Object.keys(v).sort().map(k=>[k,sortKeys(v[k])])):v;
+const MODE={daily:"每天",weekdays:"指定星期",every_n_days:"隔 n 天",follow:"跟另一组同一天"};
+const KEYS={daily:[],weekdays:["weekdays","fallback_weekdays"],every_n_days:["n","anchor","piggyback_on"],follow:["follow","piggyback_on"]};
+
+// Paid purchases, as pickup days per group (the phone's ledger is the real source).
+function realBuys(){
+  const out=[];
+  for(const p of D.purchases){
+    const og=origGroups.find(g=>(g.items||[]).includes(p.item_id));
+    const g=og&&rules.groups.find(x=>x.name===og.name&&(x.items||[]).includes(p.item_id));
+    if(g&&p.pickup_start)out.push({group:g.name,day:localDay(p.pickup_start),store:p.store});
+  }
+  return out;
+}
+function due(g,day,led){
+  const mine=led.filter(e=>e.group===g.name);
+  if(mine.some(e=>e.day===day))return null;
+  if(g.mode==="daily")return "due";
+  if(g.mode==="weekdays"){
+    const w=wday(day);let start,kind;
+    if((g.weekdays||[]).includes(w)){start=day;kind="due"}
+    else if((g.fallback_weekdays||[]).includes(w)){const back=(g.weekdays||[]).map(d=>((w-d)%7+7)%7||7);if(!back.length)return null;start=addDays(day,-Math.min(...back));kind="fb"}
+    else return null;
+    const end=addDays(start,6);
+    return mine.some(e=>e.day>=start&&e.day<=end)?null:kind;
+  }
+  if(g.mode==="follow"){
+    const lead=rules.groups.find(x=>x.name===g.follow);
+    if(!lead||lead.mode!=="every_n_days")return null;
+    const before=led.filter(e=>e.group===lead.name&&e.day<day).map(e=>e.day).sort();
+    const start=before.length?addDays(before[before.length-1],+lead.n):lead.anchor;
+    const leadToday=led.some(e=>e.group===lead.name&&e.day===day);
+    if(day<start&&!leadToday)return null;
+    const first=start<day?start:day;
+    return mine.some(e=>e.day>=first&&e.day<=day)?null:"due";
+  }
+  if(g.mode==="every_n_days"){
+    const days=mine.map(e=>e.day).sort();
+    const next=days.length?addDays(days[days.length-1],+g.n):g.anchor;
+    return day>=next?"due":null;
+  }
+  return "q";
+}
+function drawBoard(){
+  const today=localDay(new Date().toISOString());
+  const days=[...Array(7)].map((_,i)=>addDays(today,i));
+  const led=realBuys();
+  const cells={};
+  for(const day of days){
+    for(const g of rules.groups){
+      const k=g.name+"|"+day;
+      if(led.some(e=>e.group===g.name&&e.day===day&&e.real!==false)){cells[k]="bought";continue}
+      const s=due(g,day,led);
+      cells[k]=s||"x";
+      if(s==="due"||s==="fb")led.push({group:g.name,day,real:false});
+    }
+    for(const g of rules.groups){
+      const k=g.name+"|"+day;
+      const prev=addDays(day,-1);
+      if(cells[k]==="x"&&(g.mode==="every_n_days"||g.mode==="follow")&&cells[g.name+"|"+prev]==="due"){cells[k]="carry";continue}
+      const mineS=storesOf(g);
+      if(cells[k]==="x"&&g.mode==="every_n_days"&&(g.piggyback_on||[]).some(n=>{const o=rules.groups.find(x=>x.name===n);if(!o||!["due","bought","fb"].includes(cells[n+"|"+day]))return false;const paid=led.filter(e=>e.group===n&&e.day===day&&e.store).map(e=>e.store);return (paid.length?paid:[...storesOf(o)]).some(st=>mineS.has(st))}))cells[k]="piggy";
+    }
+  }
+  const lab={due:"买",bought:"已买",piggy:"·",fb:"补买",carry:"·",x:"·",q:"?"};
+  const cls={due:"s-due",bought:"s-bought",piggy:"s-x",fb:"s-fb",carry:"s-x",x:"s-x",q:"s-q"};
+  const head="<tr><th></th>"+days.map((d,i)=>`<th class="${i?"":"today"}">${i?"周"+WD[wday(d)]:"今天"}<br>${+d.slice(5,7)}/${+d.slice(8)}</th>`).join("")+"</tr>";
+  const rows=rules.groups.map(g=>{const it=g.items||[];const nm=it.length===1?bagLink(it[0],g.name):esc(g.name);const ls=it.length>1?`<span class="bl">${it.map(id=>bagLink(id,bagById[id]?bagById[id].store.replace(/^WF /,""):id)).join("")}</span>`:"";return `<tr><td class="g">${nm}${ls}<small>${esc(describe(g))}</small></td>`+days.map(d=>{const s=cells[g.name+"|"+d];return `<td><span class="st ${cls[s]}">${lab[s]}</span></td>`}).join("")+"</tr>"}).join("");
+  const u=used();
+  const alerts=D.bags.filter(b=>!u.has(b.id));
+  const arows=alerts.length?`<tr><td class="g" colspan="8" style="padding-top:16px;color:#bfe0d4">只提醒、不自动买（${alerts.length} 个）</td></tr>`+alerts.map(b=>`<tr><td class="g">${bagLink(b.id,b.bag)}<small>${esc(b.store)}</small></td><td colspan="7"><span class="st s-x" style="color:#cfe6dd">有货时 Telegram 提醒</span></td></tr>`).join(""):"";
+  document.getElementById("board").innerHTML=head+rows+arows;
+}
+function describe(g){
+  let t=g.mode==="daily"?"每天":g.mode==="weekdays"?(g.weekdays||[]).map(d=>"周"+WD[d]).join("、")+((g.fallback_weekdays||[]).length?"，没买到则"+g.fallback_weekdays.map(d=>"周"+WD[d]).join("、"):""):g.mode==="every_n_days"?`每 ${g.n} 天买一次；该买那天没买到，第二天接着试，直到买到；从买到那天起再隔 ${g.n} 天`:g.mode==="follow"?`跟 ${g.follow} 同一天买（不需要它真的买到）`:"模式 "+g.mode;
+  if((g.piggyback_on||[]).length)t+="；同店买了 "+g.piggyback_on.join("/")+" 也顺带买";
+  if(g.delay_seconds)t+=`；等 ${g.delay_seconds} 秒`;
+  const extra=Object.keys(g).filter(k=>!["name","mode","items","delay_seconds",...(own(KEYS,g.mode)?KEYS[g.mode]:[])].includes(k));
+  if(extra.length)t+="；其他："+extra.map(k=>k+"="+JSON.stringify(g[k])).join("，");
+  return t;
+}
+function used(){return new Set(rules.groups.flatMap(g=>g.items||[]))}
+function dayBoxes(gi,key,vals){return `<div class="days">`+[...WD].map((c,d)=>`<label>${c}<input type="checkbox" data-g="${gi}" data-k="${key}" data-d="${d}" ${vals.includes(d)?"checked":""}></label>`).join("")+"</div>"}
+function drawGroups(){
+  const o=JSON.parse(orig).groups,u=used();
+  const free=D.bags.filter(b=>!u.has(b.id));
+  document.getElementById("groups").innerHTML=rules.groups.map((g,gi)=>{
+    const before=o.find(x=>x.name===g.name);
+    const changed=!before||JSON.stringify(sortKeys(before))!==JSON.stringify(sortKeys(g));
+    let f="";
+    if(g.mode==="weekdays")f=`<label>买的星期</label>${dayBoxes(gi,"weekdays",g.weekdays||[])}<label>主日没买到时的补买日</label>${dayBoxes(gi,"fallback_weekdays",g.fallback_weekdays||[])}`;
+    if(g.mode==="every_n_days")f=`<div class="row"><label for="n${gi}">每</label><input id="n${gi}" type="number" min="2" max="14" value="${esc(g.n)}" data-g="${gi}" data-k="n"><label for="a${gi}">天一次，起算日</label><input id="a${gi}" type="date" value="${esc(g.anchor)}" data-g="${gi}" data-k="anchor"></div>
+      <label>同店当天买到了这些组，就顺带买（顺带买到的也算本组的一次，周期从那天重新算）</label><div class="days" style="gap:6px">`+rules.groups.filter(x=>x!==g).map(x=>`<label style="width:auto;padding:0 10px">${esc(x.name)}<input type="checkbox" data-g="${gi}" data-k="piggy" data-name="${esc(x.name)}" ${(g.piggyback_on||[]).includes(x.name)?"checked":""}></label>`).join("")+"</div>";
+    if(g.mode==="follow")f=`<div class="row"><label for="f${gi}">跟这一组的购买日走</label><select id="f${gi}" data-g="${gi}" data-k="follow">${rules.groups.filter(x=>x!==g&&x.mode==="every_n_days").map(x=>`<option ${x.name===g.follow?"selected":""}>${esc(x.name)}</option>`).join("")}</select></div>`;
+    return `<div class="card ${changed?"changed":""}">
+      <div class="row"><input class="name" type="text" id="name${gi}" aria-label="组名" value="${esc(g.name)}" data-g="${gi}" data-k="name"><button data-del="${gi}">删除这组</button></div>
+      <div class="row"><label for="m${gi}">模式</label><select id="m${gi}" data-g="${gi}" data-k="mode">${Object.entries(MODE).map(([k,v])=>`<option value="${k}" ${g.mode===k?"selected":""}>${v}</option>`).join("")}${MODE[g.mode]?"":`<option selected>${esc(g.mode)}</option>`}</select>
+      <label for="d${gi}">上架后等</label><input id="d${gi}" type="number" min="0" max="600" value="${esc(g.delay_seconds||0)}" data-g="${gi}" data-k="delay_seconds"><label>秒</label></div>
+      ${f}
+      <label>袋子（两家都有货时，优先当天已买过东西的那家，否则排在前面的）</label>
+      <div class="chips">${(g.items||[]).map((id,ii)=>`<div class="chip"><span>${esc(bagName(id))} <code>${esc(id)}</code></span><button data-g="${gi}" data-rm="${ii}" aria-label="移除">移除</button></div>`).join("")}</div>
+      <div class="row"><select id="add${gi}" aria-label="加入袋子"><option value="">加入袋子…</option>${free.map(b=>`<option value="${esc(b.id)}">${esc(b.store+" · "+b.bag)}</option>`).join("")}</select><button data-g="${gi}" data-addto="${gi}">加入</button></div>
+    </div>`}).join("");
+  document.getElementById("alertonly").innerHTML=free.length?free.map(b=>`<span>${esc(b.store+" · "+b.bag)}</span>`).join(""):'<span class="mute">没有，所有袋子都在购买组里</span>';
+}
+function validate(){
+  const e=[],names=new Set(),seen=new Set(),known=new Set(D.bags.map(b=>b.id));
+  if(rules.version!==1)e.push("version 必须是整数 1。");
+  for(const k of Object.keys(rules))if(k!=="version"&&k!=="groups")e.push("顶层有手机不认识的字段 "+k+"。");
+  rules.groups.forEach((g,i)=>{
+    const p=`第 ${i+1} 组`;
+    if(!g.name)e.push(p+"没有组名。");else if(names.has(g.name))e.push(p+"组名重复。");else names.add(g.name);
+    for(const k of Object.keys(g))if(!["name","mode","items","delay_seconds"].includes(k)&&!(own(KEYS,g.mode)&&KEYS[g.mode].includes(k)))e.push(p+"有手机不认识的字段 "+k+"。");
+    if(!own(MODE,g.mode))e.push(p+"的模式手机不认识（"+g.mode+"）。");
+    const d=g.delay_seconds??0;if(typeof d!=="number"||!(d>=0&&d<=600))e.push(p+"等待秒数要在 0 到 600 之间。");
+    const okDays=v=>Array.isArray(v)&&v.every(x=>Number.isInteger(x)&&x>=0&&x<=6);
+    if(g.mode==="weekdays"){if(!okDays(g.weekdays)||!g.weekdays.length)e.push(p+"没有选星期。");if(g.fallback_weekdays!==undefined&&!okDays(g.fallback_weekdays))e.push(p+"的补买日无效。")}
+    if(g.mode==="every_n_days"){if(!(Number.isInteger(g.n)&&g.n>=2&&g.n<=14))e.push(p+"的天数要是 2 到 14 的整数。");if(!/^\d{4}-\d\d-\d\d$/.test(g.anchor||"")||new Date(g.anchor+"T12:00:00Z").toISOString().slice(0,10)!==g.anchor)e.push(p+"的起算日无效。")}
+    if(g.mode==="follow"){const l=rules.groups.find(x=>x.name===g.follow);if(!l||l===g||l.mode!=="every_n_days")e.push(p+"要跟的组必须是一个“隔 n 天”的组。")}
+    if(!(g.items||[]).length)e.push(p+"没有袋子。");
+    for(const id of g.items||[]){if(!known.has(id))e.push(p+"的 "+id+" 不在监控列表里。");if(seen.has(id))e.push(id+" 在两个组里。");seen.add(id)}
+  });
+  rules.groups.forEach((g,i)=>{if(g.piggyback_on!==undefined&&!Array.isArray(g.piggyback_on)){e.push(`第 ${i+1} 组的顺带条件必须是列表。`);return}for(const n of g.piggyback_on||[])if(!names.has(n)||n===g.name)e.push(`第 ${i+1} 组的顺带条件“${n}”不是别的组。`)});
+  return e;
+}
+function clean(r=rules){
+  return sortKeys({version:r.version??1,groups:r.groups.map(g=>{
+    const o={name:g.name,mode:g.mode,items:g.items};
+    if(g.delay_seconds)o.delay_seconds=g.delay_seconds;
+    for(const k of (own(KEYS,g.mode)?KEYS[g.mode]:null)||Object.keys(g).filter(k=>!["name","mode","items","delay_seconds"].includes(k)))if(g[k]!==undefined&&!(Array.isArray(g[k])&&!g[k].length&&k!=="weekdays"))o[k]=g[k];
+    return o})});
+}
+function drawOut(){
+  const txt=JSON.stringify(clean(),null,2)+"\n",errs=validate();
+  const changed=JSON.stringify(clean())!==JSON.stringify(clean(JSON.parse(orig)));
+  okToCopy=!errs.length;
+  document.getElementById("json").textContent=txt;
+  document.getElementById("errs").innerHTML=errs.map(x=>`<li>${esc(x)}</li>`).join("");
+  const st=document.getElementById("status");
+  st.innerHTML=errs.length?"有问题，先改好再复制。":changed?'<span class="ok">有改动，按下面三步提交。</span>':D.pending?"和上面即将生效的规则一样，没有改动。":"和手机正在用的规则一样，没有改动。";
+}
+let okToCopy=true;
+function all(){try{drawBoard()}catch(err){document.getElementById("board").innerHTML='<tr><td class="g">规则文件有问题，预测表画不出来。</td></tr>'}}
+const c=D.commit;
+if(D.pending){const n=document.createElement("p");n.className="lead";n.style.cssText="margin-top:10px;padding:8px 12px;border-radius:8px;background:#ffe9e4;color:#5a1d12";n.textContent="即将生效："+D.pending;document.getElementById("lead").after(n)}
+document.getElementById("foot").textContent=`GitHub 版本 ${c.sha}，${new Date(c.date).toLocaleString("zh-CN",{timeZone:TZ,hour12:false})} 提交：${c.message}。页面快照生成于 ${new Date(D.built).toLocaleString("zh-CN",{timeZone:TZ})}（底特律时间）。监控 ${D.bags.length} 个袋子。`;
+all();
+const T=document.getElementById("title"),T0=T.textContent;
+const go=()=>location.replace(location.pathname+"?t="+Date.now());
+// Installed apps can open an old cached copy. Fetch the page past every cache and reload when it is newer.
+async function fresh(force){
+  if(force)T.textContent="刷新中…";
+  try{
+    const r=await fetch(location.pathname+"?t="+Date.now(),{cache:"no-store"});
+    const m=(await r.text()).match(/"built":\s*"([^"]+)"/);
+    if(force||(m&&m[1]!==D.built))return go();
+  }catch(err){if(force)return go()}
+  T.textContent=T0;
+}
+T.addEventListener("click",()=>fresh(true));
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)fresh(false)});
+fresh(false);
+}
+</script>
+</body>
+</html>
